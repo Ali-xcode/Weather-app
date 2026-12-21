@@ -38,36 +38,16 @@ const WEATHER_DESCRIPTIONS = new Map([
   [96, "Thunderstorm with hail"],
   [99, "Thunderstorm with heavy hail"]
 ]);
-const WEATHER_ICONS = new Map([
-  [0, "☀️"],
-  [1, "🌤️"],
-  [2, "⛅"],
-  [3, "☁️"],
-  [45, "🌫️"],
-  [48, "🌫️"],
-  [51, "🌦️"],
-  [53, "🌦️"],
-  [55, "🌧️"],
-  [56, "🌧️"],
-  [57, "🌧️"],
-  [61, "🌧️"],
-  [63, "🌧️"],
-  [65, "🌧️"],
-  [66, "🌧️"],
-  [67, "🌧️"],
-  [71, "🌨️"],
-  [73, "❄️"],
-  [75, "❄️"],
-  [77, "🌨️"],
-  [80, "🌦️"],
-  [81, "🌦️"],
-  [82, "🌧️"],
-  [85, "🌨️"],
-  [86, "❄️"],
-  [95, "⛈️"],
-  [96, "⛈️"],
-  [99, "⛈️"]
-]);
+const WEATHER_ICON_MARKUP = {
+  sun: '<circle class="sun-disc" cx="12" cy="12" r="4.25"/><path class="sun-rays" d="M12 2.5v2.2m0 14.6v2.2M2.5 12h2.2m14.6 0h2.2M5.28 5.28l1.56 1.56m10.32 10.32 1.56 1.56m0-13.44-1.56 1.56M6.84 17.16l-1.56 1.56"/>',
+  partly: '<circle class="sun-disc" cx="9" cy="8" r="3.5"/><path class="sun-rays" d="M9 2v1.5m-6 4.5h1.5m8.8-4.2-1.1 1.1m-6.4 6.4-1.1 1.1"/><path class="cloud-shape" d="M7.2 19h9.2a4.1 4.1 0 0 0 .1-8.2 5.7 5.7 0 0 0-10.9 1.5A3.4 3.4 0 0 0 7.2 19Z"/>',
+  cloud: '<path class="cloud-shape" d="M6.3 18.5h11.1a4.3 4.3 0 0 0 .1-8.6 5.8 5.8 0 0 0-11.2 1.7 3.5 3.5 0 0 0 0 6.9Z"/>',
+  fog: '<path class="cloud-shape" d="M7 15.5h10a3.7 3.7 0 0 0 .1-7.4 5.1 5.1 0 0 0-9.8 1.5A3 3 0 0 0 7 15.5Z"/><path class="weather-lines" d="M4 18h16M7 21h10"/>',
+  rain: '<path class="cloud-shape" d="M6.8 14.8h10.5a3.9 3.9 0 0 0 .1-7.8 5.4 5.4 0 0 0-10.3 1.6 3.1 3.1 0 0 0-.3 6.2Z"/><path class="rain-drops" d="m8 17-1 2.3m6-2.3-1 2.3m6-2.3-1 2.3"/>',
+  snow: '<path class="cloud-shape" d="M6.8 14.5h10.5a3.9 3.9 0 0 0 .1-7.8 5.4 5.4 0 0 0-10.3 1.6 3.1 3.1 0 0 0-.3 6.2Z"/><path class="snow-dots" d="M8 18h.01M12 20h.01M16 18h.01"/>',
+  storm: '<path class="cloud-shape" d="M6.8 14.3h10.5a3.9 3.9 0 0 0 .1-7.8A5.4 5.4 0 0 0 7.1 8a3.1 3.1 0 0 0-.3 6.3Z"/><path class="lightning" d="m13 14-3 5h3l-1 3 4-5h-3l1-3Z"/>',
+  moon: '<path class="moon-shape" d="M18.5 15.8A8 8 0 0 1 8.2 5.5a8.1 8.1 0 1 0 10.3 10.3Z"/>'
+};
 
 const searchArea = document.querySelector("#search-area");
 const searchForm = document.querySelector("#search-form");
@@ -421,8 +401,9 @@ function displayCurrentWeather(location, data) {
   document.querySelector("#humidity").textContent = `${Math.round(current.relative_humidity_2m)}%`;
   document.querySelector("#wind-speed").textContent = `${Math.round(current.wind_speed_10m)} km/h`;
   document.querySelector("#precipitation").textContent = `${formatNumber(current.precipitation, 1)} mm`;
-  document.querySelector("#current-weather-icon").textContent = icon;
-  document.querySelector("#current-weather-icon").setAttribute("aria-label", description);
+  const currentIcon = document.querySelector("#current-weather-icon");
+  currentIcon.replaceChildren(createWeatherIcon(code, isDay));
+  currentIcon.setAttribute("aria-label", description);
   document.querySelector("#local-time").textContent = `${formatApiTime(current.time)} · LOCAL TIME`;
   document.querySelector("#timezone-label").textContent = String(data.timezone || "Local time").replace(/_/g, " ");
   document.querySelector("#sunrise").textContent = formatApiTime(data.daily.sunrise[0]);
@@ -456,7 +437,7 @@ function displayHourlyForecast(data) {
     icon.className = "hour-icon";
     icon.setAttribute("role", "img");
     icon.setAttribute("aria-label", condition);
-    icon.textContent = getWeatherIcon(code, hourly.is_day[index]);
+    icon.append(createWeatherIcon(code, hourly.is_day[index]));
 
     const temperature = document.createElement("strong");
     temperature.textContent = `${Math.round(hourly.temperature_2m[index])}°C`;
@@ -491,7 +472,7 @@ function displayFiveDayForecast(data) {
     icon.className = "forecast-icon";
     icon.setAttribute("role", "img");
     icon.setAttribute("aria-label", condition);
-    icon.textContent = getWeatherIcon(code, 1);
+    icon.append(createWeatherIcon(code, 1));
 
     const forecastCondition = document.createElement("span");
     forecastCondition.className = "forecast-condition";
@@ -520,14 +501,44 @@ function getWeatherIcon(code, isDay = 1) {
   const numericCode = Number(code);
   if (Number(isDay) === 0) {
     if (numericCode === 0 || numericCode === 1) {
-      return "🌙";
+      return "moon";
     }
     if (numericCode === 2) {
-      return "☁️";
+      return "cloud";
     }
   }
 
-  return WEATHER_ICONS.get(numericCode) || "🌡️";
+  if (numericCode === 0) {
+    return "sun";
+  }
+  if (numericCode === 1 || numericCode === 2) {
+    return "partly";
+  }
+  if (numericCode === 3) {
+    return "cloud";
+  }
+  if (numericCode === 45 || numericCode === 48) {
+    return "fog";
+  }
+  if (numericCode >= 71 && numericCode <= 77 || numericCode === 85 || numericCode === 86) {
+    return "snow";
+  }
+  if (numericCode >= 95) {
+    return "storm";
+  }
+  if (numericCode >= 51 && numericCode <= 67 || numericCode >= 80 && numericCode <= 82) {
+    return "rain";
+  }
+  return "cloud";
+}
+
+function createWeatherIcon(code, isDay) {
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("focusable", "false");
+  icon.innerHTML = WEATHER_ICON_MARKUP[getWeatherIcon(code, isDay)];
+  return icon;
 }
 
 function formatNumber(value, decimals = 0) {
