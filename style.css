@@ -3,7 +3,6 @@
   --ink: #1d2b45;
   --muted: #8490a4;
   --blue: #477bf2;
-  --line: #edf0f5;
   --card: #ffffff;
   --page: #f3f6fb;
 }
@@ -13,7 +12,6 @@
 }
 
 body {
-  min-width: 320px;
   margin: 0;
   background:
     radial-gradient(ellipse at 86% 7%, rgba(210, 230, 255, 0.45), transparent 28rem),
@@ -396,6 +394,17 @@ h1 {
   vertical-align: 15px;
 }
 
+.temperature .temperature-value {
+  font-size: inherit;
+  vertical-align: baseline;
+}
+
+.temperature .temperature-unit {
+  font-size: 24px;
+  letter-spacing: -1px;
+  vertical-align: 20px;
+}
+
 .condition {
   margin: 0 0 4px;
   color: #4a5d7a;
@@ -773,6 +782,11 @@ h1 {
     font-size: 36px;
   }
 
+  .temperature .temperature-unit {
+    font-size: 21px;
+    vertical-align: 17px;
+  }
+
   .sun-times {
     gap: 10px;
   }
@@ -830,6 +844,25 @@ h1 {
   .footer {
     flex-direction: column;
     padding-top: 20px;
+  }
+}
+
+@media (max-width: 340px) {
+  .detail {
+    gap: 4px;
+  }
+
+  .detail-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .detail-label {
+    font-size: 8px;
+  }
+
+  .detail strong {
+    font-size: 9px;
   }
 }
 

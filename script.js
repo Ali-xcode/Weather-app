@@ -4,7 +4,70 @@ const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const CITY_COUNTRY_CODE = "ET";
 const HOURLY_ITEMS_TO_SHOW = 5;
-const GEOCODING_ALIASES = new Map([["mekelle", "Mek'ele"]]);
+const GEOCODING_ALIASES = new Map([
+  ["gondar", "Gonder"],
+  ["mekelle", "Mek'ele"]
+]);
+const WEATHER_DESCRIPTIONS = new Map([
+  [0, "Clear sky"],
+  [1, "Mainly clear"],
+  [2, "Partly cloudy"],
+  [3, "Overcast"],
+  [45, "Fog"],
+  [48, "Rime fog"],
+  [51, "Light drizzle"],
+  [53, "Drizzle"],
+  [55, "Dense drizzle"],
+  [56, "Freezing drizzle"],
+  [57, "Dense freezing drizzle"],
+  [61, "Light rain"],
+  [63, "Rain"],
+  [65, "Heavy rain"],
+  [66, "Freezing rain"],
+  [67, "Heavy freezing rain"],
+  [71, "Light snow"],
+  [73, "Snow"],
+  [75, "Heavy snow"],
+  [77, "Snow grains"],
+  [80, "Rain showers"],
+  [81, "Rain showers"],
+  [82, "Heavy rain showers"],
+  [85, "Snow showers"],
+  [86, "Heavy snow showers"],
+  [95, "Thunderstorm"],
+  [96, "Thunderstorm with hail"],
+  [99, "Thunderstorm with heavy hail"]
+]);
+const WEATHER_ICONS = new Map([
+  [0, "☀️"],
+  [1, "🌤️"],
+  [2, "⛅"],
+  [3, "☁️"],
+  [45, "🌫️"],
+  [48, "🌫️"],
+  [51, "🌦️"],
+  [53, "🌦️"],
+  [55, "🌧️"],
+  [56, "🌧️"],
+  [57, "🌧️"],
+  [61, "🌧️"],
+  [63, "🌧️"],
+  [65, "🌧️"],
+  [66, "🌧️"],
+  [67, "🌧️"],
+  [71, "🌨️"],
+  [73, "❄️"],
+  [75, "❄️"],
+  [77, "🌨️"],
+  [80, "🌦️"],
+  [81, "🌦️"],
+  [82, "🌧️"],
+  [85, "🌨️"],
+  [86, "❄️"],
+  [95, "⛈️"],
+  [96, "⛈️"],
+  [99, "⛈️"]
+]);
 
 const searchArea = document.querySelector("#search-area");
 const searchForm = document.querySelector("#search-form");
@@ -64,6 +127,17 @@ function beginRequest(key) {
   };
 }
 
+function cancelActiveRequest() {
+  if (activeController) {
+    activeController.abort();
+    activeController = null;
+    activeRequestKey = "";
+    requestVersion += 1;
+  }
+
+  handleLoadingState(false);
+}
+
 function finishRequest(request) {
   if (request.version !== requestVersion) {
     return;
@@ -89,7 +163,16 @@ async function fetchJson(url, signal) {
     throw new Error(`Open-Meteo could not complete the request (HTTP ${response.status}). Please try again.`);
   }
 
-  const data = await response.json();
+  let data;
+  try {
+    data = await response.json();
+  } catch (error) {
+    if (error && error.name === "AbortError") {
+      throw error;
+    }
+    throw new Error("Open-Meteo returned an unreadable response. Please try again.");
+  }
+
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new Error("Open-Meteo returned an invalid response. Please try again.");
   }
@@ -108,6 +191,7 @@ function validLocation(location) {
 async function searchCity(city, { autoSelectExact = false } = {}) {
   const query = String(city || "").trim();
   if (!query) {
+    cancelActiveRequest();
     searchResults.replaceChildren();
     searchResults.hidden = true;
     handleError("Please enter an Ethiopian city or location.");
@@ -136,6 +220,12 @@ async function searchCity(city, { autoSelectExact = false } = {}) {
 
     let results = (data.results || []).filter(validLocation);
     const alias = GEOCODING_ALIASES.get(query.toLocaleLowerCase());
+    if (alias) {
+      results = results.map((location) => location.name.toLocaleLowerCase() === alias.toLocaleLowerCase()
+        ? { ...location, displayName: query }
+        : location);
+    }
+
     if (results.length === 0 && alias) {
       const aliasData = await fetchJson(createGeocodingUrl(alias), request.controller.signal);
       if (!isCurrentRequest(request)) {
@@ -248,6 +338,7 @@ function validForecast(data) {
     && currentFields.every((field) => isFiniteNumber(data.current[field]))
     && typeof data.current.time === "string"
     && hourlyIsAligned
+    && data.hourly.time.every((time) => typeof time === "string")
     && data.hourly.time.length >= HOURLY_ITEMS_TO_SHOW
     && data.hourly.temperature_2m.every(isFiniteNumber)
     && data.hourly.weather_code.every(isFiniteNumber)
@@ -323,10 +414,10 @@ function displayCurrentWeather(location, data) {
   document.querySelector("#country-name").textContent = location.country || "Ethiopia";
   document.querySelector("#location-region").textContent = location.admin1 || location.admin2 || "";
   document.querySelector("#today-date").textContent = formatApiDate(current.time);
-  document.querySelector("#current-temperature").textContent = `${Math.round(current.temperature_2m)}°`;
+  document.querySelector("#current-temperature").textContent = Math.round(current.temperature_2m);
   document.querySelector("#current-condition").textContent = description;
   document.querySelector("#day-status").textContent = isDay ? "Daytime" : "Nighttime";
-  document.querySelector("#feels-like").textContent = `${Math.round(current.apparent_temperature)}°`;
+  document.querySelector("#feels-like").textContent = `${Math.round(current.apparent_temperature)}°C`;
   document.querySelector("#humidity").textContent = `${Math.round(current.relative_humidity_2m)}%`;
   document.querySelector("#wind-speed").textContent = `${Math.round(current.wind_speed_10m)} km/h`;
   document.querySelector("#precipitation").textContent = `${formatNumber(current.precipitation, 1)} mm`;
@@ -368,7 +459,7 @@ function displayHourlyForecast(data) {
     icon.textContent = getWeatherIcon(code, hourly.is_day[index]);
 
     const temperature = document.createElement("strong");
-    temperature.textContent = `${Math.round(hourly.temperature_2m[index])}°`;
+    temperature.textContent = `${Math.round(hourly.temperature_2m[index])}°C`;
 
     const rain = document.createElement("span");
     rain.className = "hour-rain";
@@ -409,9 +500,9 @@ function displayFiveDayForecast(data) {
     const range = document.createElement("span");
     range.className = "forecast-range";
     const high = document.createElement("strong");
-    high.textContent = `${Math.round(daily.temperature_2m_max[index])}°`;
+    high.textContent = `${Math.round(daily.temperature_2m_max[index])}°C`;
     const low = document.createElement("span");
-    low.textContent = `${Math.round(daily.temperature_2m_min[index])}°`;
+    low.textContent = `${Math.round(daily.temperature_2m_min[index])}°C`;
     range.append(high, low);
 
     row.append(day, icon, forecastCondition, range);
@@ -422,78 +513,21 @@ function displayFiveDayForecast(data) {
 }
 
 function getWeatherDescription(code) {
-  const descriptions = new Map([
-    [0, "Clear sky"],
-    [1, "Mainly clear"],
-    [2, "Partly cloudy"],
-    [3, "Overcast"],
-    [45, "Fog"],
-    [48, "Rime fog"],
-    [51, "Light drizzle"],
-    [53, "Drizzle"],
-    [55, "Dense drizzle"],
-    [56, "Freezing drizzle"],
-    [57, "Dense freezing drizzle"],
-    [61, "Light rain"],
-    [63, "Rain"],
-    [65, "Heavy rain"],
-    [66, "Freezing rain"],
-    [67, "Heavy freezing rain"],
-    [71, "Light snow"],
-    [73, "Snow"],
-    [75, "Heavy snow"],
-    [77, "Snow grains"],
-    [80, "Rain showers"],
-    [81, "Rain showers"],
-    [82, "Heavy rain showers"],
-    [85, "Snow showers"],
-    [86, "Heavy snow showers"],
-    [95, "Thunderstorm"],
-    [96, "Thunderstorm with hail"],
-    [99, "Thunderstorm with heavy hail"]
-  ]);
-
-  return descriptions.get(Number(code)) || "Conditions unavailable";
+  return WEATHER_DESCRIPTIONS.get(Number(code)) || "Conditions unavailable";
 }
 
 function getWeatherIcon(code, isDay = 1) {
   const numericCode = Number(code);
-  if (numericCode === 0 && Number(isDay) === 0) {
-    return "🌙";
+  if (Number(isDay) === 0) {
+    if (numericCode === 0 || numericCode === 1) {
+      return "🌙";
+    }
+    if (numericCode === 2) {
+      return "☁️";
+    }
   }
 
-  const icons = new Map([
-    [0, "☀️"],
-    [1, "🌤️"],
-    [2, "⛅"],
-    [3, "☁️"],
-    [45, "🌫️"],
-    [48, "🌫️"],
-    [51, "🌦️"],
-    [53, "🌦️"],
-    [55, "🌧️"],
-    [56, "🌧️"],
-    [57, "🌧️"],
-    [61, "🌧️"],
-    [63, "🌧️"],
-    [65, "🌧️"],
-    [66, "🌧️"],
-    [67, "🌧️"],
-    [71, "🌨️"],
-    [73, "❄️"],
-    [75, "❄️"],
-    [77, "🌨️"],
-    [80, "🌦️"],
-    [81, "🌦️"],
-    [82, "🌧️"],
-    [85, "🌨️"],
-    [86, "❄️"],
-    [95, "⛈️"],
-    [96, "⛈️"],
-    [99, "⛈️"]
-  ]);
-
-  return icons.get(numericCode) || "🌡️";
+  return WEATHER_ICONS.get(numericCode) || "🌡️";
 }
 
 function formatNumber(value, decimals = 0) {
@@ -559,9 +593,15 @@ searchForm.addEventListener("submit", (event) => {
 });
 
 cityInput.addEventListener("input", () => {
+  if (activeRequestKey.startsWith("city:")) {
+    cancelActiveRequest();
+  }
   searchResults.hidden = true;
-  searchMessage.textContent = "";
-  searchMessage.classList.remove("is-loading");
+
+  if (!activeController) {
+    searchMessage.textContent = "";
+    searchMessage.classList.remove("is-loading");
+  }
 });
 
 searchCity("Addis Ababa", { autoSelectExact: true });

@@ -33,7 +33,7 @@
           <form class="search-form" id="search-form" role="search">
             <label class="sr-only" for="city-search">Search for an Ethiopian city</label>
             <span class="search-icon" aria-hidden="true">⌕</span>
-            <input id="city-search" name="city" type="search" placeholder="Search Ethiopian cities..." autocomplete="off">
+            <input id="city-search" name="city" type="search" placeholder="Try Addis Ababa, Hawassa..." autocomplete="off">
             <button type="submit">Search</button>
           </form>
           <div class="search-results" id="search-results" aria-label="Ethiopian city search results" hidden></div>
@@ -56,10 +56,10 @@
           <div class="current-weather">
             <div class="temperature-block">
               <p class="date" id="today-date">--</p>
-              <p class="temperature" id="current-temperature">--°</p>
+              <p class="temperature"><span class="temperature-value" id="current-temperature">--</span><span class="temperature-unit">°C</span></p>
               <p class="condition" id="current-condition">Loading current conditions</p>
               <p class="day-status" id="day-status"></p>
-              <p class="feels-like">Feels like <strong id="feels-like">--°</strong></p>
+              <p class="feels-like">Feels like <strong id="feels-like">--°C</strong></p>
             </div>
             <div class="weather-art" id="current-weather-icon" role="img" aria-label="Weather icon">⛅</div>
           </div>
@@ -91,7 +91,7 @@
               <p class="eyebrow">PLAN YOUR DAY</p>
               <h2>Today's forecast</h2>
             </div>
-            <span class="subtle-label">HOURLY</span>
+            <span class="subtle-label">HOURLY · °C</span>
           </div>
           <div class="hourly-list" id="hourly-list" aria-label="Upcoming hourly forecast"></div>
         </article>
@@ -102,7 +102,7 @@
               <p class="eyebrow">UP NEXT</p>
               <h2>5-day forecast</h2>
             </div>
-            <span class="subtle-label">THIS WEEK</span>
+            <span class="subtle-label">THIS WEEK · °C</span>
           </div>
           <div class="forecast-list" id="forecast-list" aria-label="Five-day forecast"></div>
         </article>
