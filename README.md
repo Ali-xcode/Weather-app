@@ -13,6 +13,7 @@ Weatherly is a responsive, Ethiopia-focused weather dashboard. Search for a loca
 - Uses Celsius for temperature and km/h for wind speed.
 - Provides loading, no-results, and request-error feedback.
 - Adapts to desktop, tablet, and mobile screen sizes.
+- Follows the device's light or dark appearance and uses custom vector weather icons.
 
 ## Requirements
 
